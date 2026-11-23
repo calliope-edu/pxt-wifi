@@ -5,10 +5,11 @@
     "WiFi.sendToThingSpeak": "Invia fino a otto campi a un canale ThingSpeak.",
     "WiFi.sendToIFTTT": "Attiva un evento IFTTT con fino a tre valori.",
     "WiFi.sendToThingsboard": "Invia dati a un server Thingsboard.",
-    "WiFi.setThingsboardServer": "Imposta indirizzo e porta del server Thingsboard.",
+    "WiFi.setThingsboardServer": "Imposta il server Thingsboard e prova a connettersi. Scrivi \"https://\" davanti all'indirizzo per una connessione cifrata, ad es. \"https://thingsboard.umwelt-campus.de\". Lascia la porta vuota per il valore predefinito (443 con https, altrimenti 80). Esegui prima \"Setup Wifi\". Mostra un segno di spunta se il server è raggiungibile, altrimenti una X.",
     "WiFi.sendMessage": "Invia un messaggio grezzo tramite TCP o UDP.",
     "WiFi.adafruitIOGetValue": "Recupera l'ultimo valore di un feed Adafruit IO: un numero se il valore è numerico, altrimenti il testo. 0 se non è stato possibile leggere alcun valore.",
     "WiFi.adafruitIOPost": "Invia un valore tramite HTTP POST a un feed di Adafruit IO.",
     "WiFi.setupAdafruitIO": "Imposta nome utente e chiave AIO di Adafruit IO e li verifica. Eseguire prima «Configura WiFi».",
-    "WiFi.adafruitIOOK": "Restituisce true se «Configura Adafruit IO» è riuscito ad accedere con nome utente e chiave AIO."
+    "WiFi.adafruitIOOK": "Restituisce true se «Configura Adafruit IO» è riuscito ad accedere con nome utente e chiave AIO.",
+    "WiFi.thingsboardConnected": "Vero se l'ultimo \"connetti al server Thingsboard\" ha raggiunto il server o l'ultimo invio di dati a Thingsboard è riuscito."
 }

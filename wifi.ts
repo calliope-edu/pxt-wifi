@@ -18,6 +18,9 @@ namespace WiFi {
     let wifiRx = SerialPin.C16
 
     // Credentials stored by the "setup ..." blocks, used by the matching send/get blocks.
+    // Major AT firmware version from AT+GMR: 1 = NonOS AT 1.x (no usable TLS),
+    // >= 2 = ESP-AT, 0 = unknown.
+    let atMajor = 0
     // WiFi password, kept only to hide it in debug output.
     let wifiPasswd = ""
     let aioUsername = ""
@@ -45,36 +48,76 @@ namespace WiFi {
     // Set by endConnectAnim: the fiber stops after the cycle it is playing.
     let animStop = false
 
-    // Loop WiFi bars filling up in the background while setupWifi / setupAdafruitIO carry on,
-    // until endConnectAnim stops it. A cycle always plays to the end, so the
-    // animation never cuts off halfway. Each showLeds holds its frame for the
-    // default 400 ms.
-    function startConnectAnim() {
+    // Loop an animation in the background while setupWifi / setupAdafruitIO /
+    // setThingsboardServer carry on, until endConnectAnim stops it. A cycle always plays
+    // to the end, so the animation never cuts off halfway. Each showLeds holds its frame
+    // for the default 400 ms.
+    //   fill = false: WiFi bars (joining the network)
+    //   fill = true:  the screen filling up row by row (connecting to a cloud service)
+    function startConnectAnim(fill: boolean = false) {
         animRunning = true
         animStop = false
         control.inBackground(function () {
             while (!animStop) {
-                basic.showLeds(`
-                    . . . . .
-                    . . . . .
-                    . . . . .
-                    . . . . .
-                    . . # . .
-                    `)
-                basic.showLeds(`
-                    . . . . .
-                    . . . . .
-                    . # # # .
-                    . . . . .
-                    . . # . .
-                    `)
-                basic.showLeds(`
-                    # # # # #
-                    . . . . .
-                    . # # # .
-                    . . . . .
-                    . . # . .
-                    `)
+                if (fill) {
+                    basic.showLeds(`
+                        . . . . .
+                        . . . . .
+                        . . . . .
+                        . . . . .
+                        # # # # #
+                        `)
+                    basic.showLeds(`
+                        . . . . .
+                        . . . . .
+                        . . . . .
+                        # # # # #
+                        # # # # #
+                        `)
+                    basic.showLeds(`
+                        . . . . .
+                        . . . . .
+                        # # # # #
+                        # # # # #
+                        # # # # #
+                        `)
+                    basic.showLeds(`
+                        . . . . .
+                        # # # # #
+                        # # # # #
+                        # # # # #
+                        # # # # #
+                        `)
+                    basic.showLeds(`
+                        # # # # #
+                        # # # # #
+                        # # # # #
+                        # # # # #
+                        # # # # #
+                        `)
+                } else {
+                    basic.showLeds(`
+                        . . . . .
+                        . . . . .
+                        . . . . .
+                        . . . . .
+                        . . # . .
+                        `)
+                    basic.showLeds(`
+                        . . . . .
+                        . . . . .
+                        . # # # .
+                        . . . . .
+                        . . # . .
+                        `)
+                    basic.showLeds(`
+                        # # # # #
+                        . . . . .
+                        . # # # .
+                        . . . . .
+                        . . # . .
+                        `)
+                }
             }
             animRunning = false
         })
@@ -141,6 +184,10 @@ namespace WiFi {
             if (result == 1) break
         }
 
+        // Which firmware family: ESP-AT (>= 2, e.g. ESP32-C3) or NonOS AT 1.x (e.g. 1.6 on
+        // the Grove UART WiFi V2 / ESP8285). Decides whether TLS can be used.
+        atMajor = readAtMajor()
+
         sendAtCmd("AT+SYSSTORE=0")
         result = waitAtResponse("OK", "ERROR", "FAIL", 3000)
 
@@ -171,7 +218,7 @@ namespace WiFi {
     /**
      * Send data to ThingSpeak
      */
-    //% block="Send Data to your ThingSpeak Channel|Write API Key %apiKey|Field1 %field1|Field2 %field2||Field3 %field3|Field4 %field4|Field5 %field5|Field6 %field6|Field7 %field7|Field8 %field8"
+    //% block="Send Data to your ThingSpeak Channel|Write API Key %apiKey|Field1 %field1||Field2 %field2|Field3 %field3|Field4 %field4|Field5 %field5|Field6 %field6|Field7 %field7|Field8 %field8"
     //% group="ThingSpeak"
     //% expandableArgumentMode="enabled"
     //% apiKey.defl="your Write API Key"
@@ -269,8 +316,15 @@ namespace WiFi {
         release()
     }
 
+    // Server as given by setThingsboardServer: a host name, optionally with "https://" or
+    // "http://" in front. Port "" = the scheme's default (443 / 80).
     let ThingsboardAdresse = "paminasogo.ddns.net"
     let ThingsboardPort = "9090"
+    // The last device token used, kept only to hide it in debug output.
+    let tbToken = ""
+    // Result of the last Thingsboard connect / send, for "Thingsboard connected?".
+    let tbOk = false
+
     /**
       * Send data to Thingsboard
       */
@@ -278,9 +332,10 @@ namespace WiFi {
     //% expandableArgumentMode="enabled"
     //% AccessToken.defl="API Token(Thingsboard)"
     //% group="Thingsboard"
-    //% weight=40
+    //% weight=39
     export function sendToThingsboard(AccessToken: string, Daten1: number = 0.0, Daten2: number = 0.0, Daten3: number = 0.0, Daten4: number = 0.0, Daten5: number = 0.0, Daten6: number = 0.0, Daten7: number = 0.0, Daten8: number = 0.0) {
         acquire()
+        tbToken = AccessToken
         let result = 0
         let retry = 2
 
@@ -295,6 +350,9 @@ namespace WiFi {
             "Daten8": Daten8
         }
 
+        resolveThingsboard()
+        let host = tbHost
+        let sent = false
 
         // close the previous TCP connection
         if (isWifiConnected) {
@@ -304,17 +362,17 @@ namespace WiFi {
 
         const payload = JSON.stringify(data);
         const request = `POST /api/v1/${AccessToken}/telemetry HTTP/1.1\r\n` +
-            `Host: ${ThingsboardAdresse}\r\n` +
+            `Host: ${host}\r\n` +
             `Content-Type: application/json\r\n` +
-            `Content-Length: ${payload.length}\r\n\r\n` +
+            `Content-Length: ${payload.length}\r\n` +
+            `Connection: close\r\n\r\n` +
             `${payload}`;
 
         while (isWifiConnected && retry > 0) {
             retry = retry - 1;
 
-            sendAtCmd(`AT+CIPSTART="TCP","${ThingsboardAdresse}",${ThingsboardPort}`);
-            result = waitAtResponse("OK", "ALREADY CONNECTED", "ERROR", 3000)
-            if (result == 3) continue
+            result = openThingsboard()
+            if (result == 0 || result == 3) continue
 
             // sendAtCmd appends CRLF, so the announced length must include those 2 bytes.
             sendAtCmd(`AT+CIPSEND=${request.length + 2}`);
@@ -323,32 +381,115 @@ namespace WiFi {
 
             sendAtCmd(request);
             result = waitSendResult(5000)
-            if (result == 1) break
+            if (result == 1) {
+                // Read the server's answer now, or it lands in the next command's wait.
+                drainReply(3000)
+                sent = true
+                break
+            }
 
             // close the previous TCP connection
             if (isWifiConnected) {
                 sendAtCmd("AT+CIPCLOSE")
                 waitAtResponse("OK", "ERROR", "None", 2000)
             }
-
-
         }
+        tbOk = sent
         release()
     }
-    /**
-    * Set thingsboard adress and port
-    */
-    //% block="Change thingsboard Server %Serveradresse|adress %Port|port"
-    //% adress.defl="paminasogo.ddns.net"
-    //% port.defl="9090"
-    //% weight=8
-    //% group="Thingsboard"
-    export function setThingsboardServer(adress: string, port: string){
-    ThingsboardAdresse = adress;
-    ThingsboardPort = port;
+    // Connection target worked out from ThingsboardAdresse / ThingsboardPort.
+    let tbHost = ""
+    let tbPort = ""
+    let tbTls = false
+
+    // "https://host" -> SSL, "http://host" -> TCP; no scheme: SSL only on port 443.
+    function resolveThingsboard() {
+        let host = ThingsboardAdresse
+        let tls = false
+        if (host.indexOf("https://") == 0) { tls = true; host = host.substr(8) }
+        else if (host.indexOf("http://") == 0) host = host.substr(7)
+        let slash = host.indexOf("/")
+        if (slash >= 0) host = host.substr(0, slash)
+        let port = ThingsboardPort
+        if (port.length == 0) port = tls ? "443" : "80"
+        else if (port == "443") tls = true
+
+        // NonOS AT 1.x (e.g. 1.6) has no TLS that a current server accepts: RSA key
+        // exchange only, no ECDHE, at most 4 KB records. Fall back to plain http on port 80
+        // of the same server (thingsboard.umwelt-campus.de serves the API there too).
+        if (tls && atMajor == 1) {
+            note("thingsboard: AT 1.x has no usable TLS, using http")
+            tls = false
+            if (port == "443") port = "80"
+        }
+        tbHost = host
+        tbPort = port
+        tbTls = tls
     }
-    
-    
+
+    // Open the TCP/SSL connection to the resolved Thingsboard target. Returns the
+    // waitAtResponse result: 1 = OK, 2 = ALREADY CONNECTED, 3 = ERROR, 0 = timeout.
+    // Caller holds the UART lock and has called resolveThingsboard().
+    function openThingsboard(): number {
+        if (tbTls) {
+            // SNI: name the host in the handshake, as browsers do. ERROR on firmware
+            // without the command is harmless.
+            sendAtCmd(`AT+CIPSSLCSNI="${tbHost}"`)
+            waitAtResponse("OK", "ERROR", "None", 1000)
+        }
+        sendAtCmd(`AT+CIPSTART="${tbTls ? "SSL" : "TCP"}","${tbHost}",${tbPort}`)
+        // The TLS handshake (ECDSA certificate check, key exchange) takes a few seconds.
+        return waitAtResponse("OK", "ALREADY CONNECTED", "ERROR", tbTls ? 10000 : 3000)
+    }
+
+    /**
+    * Set the Thingsboard server and try to connect to it. Put "https://" in front of the
+    * address for an encrypted connection, e.g. "https://thingsboard.umwelt-campus.de".
+    * Leave the port empty to use the default (443 for https, 80 otherwise). Run
+    * "Setup Wifi" first. Shows a check mark if the server could be reached, an X if not.
+    */
+    //% block="connect to thingsboard server on address %adress||port %port"
+    //% expandableArgumentMode="toggle"
+    //% adress.defl="https://thingsboard.umwelt-campus.de"
+    //% port.defl=""
+    //% weight=41
+    //% group="Thingsboard"
+    export function setThingsboardServer(adress: string, port?: string) {
+        ThingsboardAdresse = adress;
+        // Port left hidden behind the plus: undefined -> "" = the scheme's default.
+        // (A string default "" is not allowed: pxt only takes numbers/booleans/null.)
+        ThingsboardPort = port ? port : "";
+
+        acquire()
+        startConnectAnim(true)
+        let ok = false
+        if (isWifiConnected) {
+            resolveThingsboard()
+            clearSerialBuffer()
+            sendAtCmd("AT+CIPCLOSE")
+            waitAtResponse("OK", "ERROR", "None", 1000)
+            let r = openThingsboard()
+            ok = r == 1 || r == 2
+            // Only a reachability test: close again, sendToThingsboard opens its own.
+            sendAtCmd("AT+CIPCLOSE")
+            waitAtResponse("OK", "ERROR", "None", 2000)
+        }
+        tbOk = ok
+        note(!isWifiConnected ? "thingsboard: no WiFi" : ok ? "thingsboard: connected" : "thingsboard: connect FAILED")
+        endConnectAnim(ok)
+        release()
+    }
+
+    /**
+     * True if the last "connect to thingsboard server" could reach the server, or the
+     * last "Send Data to your Thingsboard Server" got its data through.
+     */
+    //% block="Thingsboard connected?"
+    //% group="Thingsboard"
+    //% weight=40
+    export function thingsboardConnected() {
+        return tbOk
+    }
 
     /**
      * Send a raw message via TCP or UDP
@@ -517,6 +658,7 @@ namespace WiFi {
         // Debug logs get copied and shared: never print passwords or keys.
         msg = hide(msg, wifiPasswd)
         msg = hide(msg, aioKey)
+        msg = hide(msg, tbToken)
         debugHandler(msg)
     }
 
@@ -551,7 +693,7 @@ namespace WiFi {
         aioOk = false
 
         acquire()
-        startConnectAnim()
+        startConnectAnim(true)
         let retry = 2
         while (isWifiConnected && retry > 0 && !aioOk) {
             retry = retry - 1
@@ -803,6 +945,27 @@ namespace WiFi {
     // Read an HTTP reply to the end: until the server closes the connection ("CLOSED", the
     // requests send "Connection: close"), or nothing more arrives for 500 ms, at most
     // timeout ms. Logs the start of the reply (the status line).
+    // Send AT+GMR and return the major AT version: 1 for NonOS "AT version:1.6.2.0(...)",
+    // 2..5 for ESP-AT "AT version:3.3.0.0(...)", 0 if there was no answer.
+    function readAtMajor(): number {
+        sendAtCmd("AT+GMR")
+        let buffer = ""
+        let start = input.runningTime()
+        while ((input.runningTime() - start) < 2000) {
+            buffer += serial.readString()
+            if (buffer.includes("OK") || buffer.includes("ERROR")) break
+            basic.pause(10)
+        }
+        log(buffer)
+        let key = "AT version:"
+        let pos = buffer.indexOf(key)
+        if (pos < 0) return 0
+        let major = parseInt(buffer.substr(pos + key.length, 2))
+        if (isNaN(major)) major = 0
+        note("firmware: AT " + major + (major == 1 ? ".x (no TLS)" : ""))
+        return major
+    }
+
     function drainReply(timeout: number) {
         let head = ""
         let tail = ""
