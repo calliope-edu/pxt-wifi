@@ -38,15 +38,13 @@ if (WiFi.wifiOK()) {
 ### Send to ThingSpeak
 
 ```blocks
-WiFi.setupThingSpeak("YOUR_WRITE_API_KEY")
-WiFi.sendToThingSpeak(23.5)
+WiFi.sendToThingSpeak("YOUR_WRITE_API_KEY", 23.5)
 ```
 
 ### Send to IFTTT
 
 ```blocks
-WiFi.setupIFTTT("YOUR_KEY")
-WiFi.sendToIFTTT("my_event", "Hello", "Calliope", "mini")
+WiFi.sendToIFTTT("my_event", "YOUR_KEY", "Hello", "Calliope", "mini")
 ```
 
 ### Adafruit IO – setup
