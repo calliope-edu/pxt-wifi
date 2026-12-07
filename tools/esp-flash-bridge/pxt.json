@@ -1,0 +1,15 @@
+{
+    "name": "esp-flash-bridge",
+    "version": "0.0.1",
+    "description": "USB <-> Grove UART bridge to flash the Grove UART WiFi V2 (ESP8285) with esptool through the Calliope mini 3.",
+    "license": "MIT",
+    "dependencies": {
+        "core": "*",
+        "v3": "*",
+        "extra-serial": "github:calliope-edu/pxt-extra-serial#v1.4.1"
+    },
+    "files": [
+        "main.ts",
+        "README.md"
+    ]
+}
