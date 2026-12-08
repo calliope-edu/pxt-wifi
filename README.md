@@ -91,8 +91,9 @@ if (WiFi.thingsboardConnected()) {
 ```
 
 Encryption (https) needs a WiFi module with ESP-AT firmware (version 2 or newer, e.g. the
-Calliope WiFi module with ESP32-C3). Older modules with AT firmware 1.x (e.g. 1.6 on the
-Grove UART WiFi V2) cannot talk to current https servers; for them the block sends the same
+Calliope WiFi module with ESP32-C3, or a Grove UART WiFi V2 flashed with ESP-AT 2.3).
+Modules with AT firmware 1.x (e.g. 1.6, as shipped on the Grove UART WiFi V2) cannot talk to
+current https servers; for them the block sends the same
 request via plain http (port 80) instead. The server's certificate is not checked.
 
 ### Send a raw TCP / UDP message

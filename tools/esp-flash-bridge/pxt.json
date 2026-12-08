@@ -11,5 +11,14 @@
     "files": [
         "main.ts",
         "README.md"
-    ]
+    ],
+    "yotta": {
+        "config": {
+            "microbit-dal": {
+                "bluetooth": {
+                    "enabled": 0
+                }
+            }
+        }
+    }
 }

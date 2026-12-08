@@ -1,0 +1,16 @@
+{
+    "name": "Calliope mini WiFi Module Update",
+    "description": "Sample: over-the-air firmware update for the Calliope WiFi module with a version dropdown.",
+    "license": "MIT",
+    "dependencies": {
+        "core": "*",
+        "v3": "*",
+        "pxt-wifi": "github:calliope-edu/pxt-wifi#v0.4.2"
+    },
+    "files": [
+        "main.ts",
+        "firmware-update.ts",
+        "README.md"
+    ],
+    "preferredEditor": "blocksprj"
+}
