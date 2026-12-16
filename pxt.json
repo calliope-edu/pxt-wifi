@@ -1,7 +1,7 @@
 {
     "name": "pxt-wifi",
     "version": "0.4.2",
-    "description": "Wifi Modul Treiber für den Calliope mini. Unterstützt ThingSpeak, IFTTT, und Adafruit IO, Thingsboard.",
+    "description": "Wifi Modul Treiber für den Calliope mini. Unterstützt Adafruit IO, ThingSpeak, Thingsboard, und IFTTT.",
     "license": "MIT",
     "dependencies": {
         "core": "*"
