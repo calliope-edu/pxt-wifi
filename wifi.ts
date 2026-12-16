@@ -24,8 +24,6 @@ namespace WiFi {
     let aioKey = ""
     // Set by setupAdafruitIO: Adafruit IO accepted the username and AIO Key.
     let aioOk = false
-    let thingSpeakKey = ""
-    let iftttKey = ""
 
     // Every block below drives the one shared UART to the ESP32. loops.everyInterval runs
     // its body in a separate fiber, so without this two blocks interleave their AT commands
@@ -171,24 +169,14 @@ namespace WiFi {
     }
 
     /**
-     * Set the ThingSpeak channel's Write API Key used by "Send Data to ThingSpeak"
-     */
-    //% block="Setup ThingSpeak|Write API Key %apiKey"
-    //% group="ThingSpeak"
-    //% apiKey.defl="your Write API Key"
-    //% weight=72
-    export function setupThingSpeak(apiKey: string) {
-        thingSpeakKey = apiKey
-    }
-
-    /**
      * Send data to ThingSpeak
      */
-    //% block="Send Data to ThingSpeak|Field1 %field1|Field2 %field2||Field3 %field3|Field4 %field4|Field5 %field5|Field6 %field6|Field7 %field7|Field8 %field8"
+    //% block="Send Data to your ThingSpeak Channel|Write API Key %apiKey|Field1 %field1|Field2 %field2||Field3 %field3|Field4 %field4|Field5 %field5|Field6 %field6|Field7 %field7|Field8 %field8"
     //% group="ThingSpeak"
     //% expandableArgumentMode="enabled"
+    //% apiKey.defl="your Write API Key"
     //% weight=70
-    export function sendToThingSpeak(field1: number = 0, field2: number = 0, field3: number = 0, field4: number = 0, field5: number = 0, field6: number = 0, field7: number = 0, field8: number = 0) {
+    export function sendToThingSpeak(apiKey: string, field1: number = 0, field2: number = 0, field3: number = 0, field4: number = 0, field5: number = 0, field6: number = 0, field7: number = 0, field8: number = 0) {
         acquire()
         let result = 0
         let retry = 2
@@ -206,7 +194,7 @@ namespace WiFi {
             result = waitAtResponse("OK", "ALREADY CONNECTED", "ERROR", 2000)
             if (result == 3) continue
 
-            let data = "GET /update?api_key=" + thingSpeakKey
+            let data = "GET /update?api_key=" + apiKey
             if (!isNaN(field1)) data = data + "&field1=" + field1
             if (!isNaN(field2)) data = data + "&field2=" + field2
             if (!isNaN(field3)) data = data + "&field3=" + field3
@@ -227,27 +215,17 @@ namespace WiFi {
     }
 
     /**
-     * Set the IFTTT Webhooks key used by "Send Data to IFTTT"
-     */
-    //% block="Setup IFTTT|Key %key"
-    //% group="IFTTT"
-    //% key.defl="your Key"
-    //% weight=67
-    export function setupIFTTT(key: string) {
-        iftttKey = key
-    }
-
-    /**
      * Send data to IFTTT
      */
-    //% block="Send Data to IFTTT|Event %event|value1 %value1||value2 %value2|value3 %value3"
+    //% block="Send Data to your IFTTT Event|Event %event|Key %key|value1 %value1||value2 %value2|value3 %value3"
     //% group="IFTTT"
     //% event.defl="your Event"
+    //% key.defl="your Key"
     //% value1.defl="Hello"
     //% value2.defl="Calliope"
     //% value3.defl="mini"
     //% weight=65
-    export function sendToIFTTT(event: string, value1: string, value2: string, value3: string) {
+    export function sendToIFTTT(event: string, key: string, value1: string, value2: string, value3: string) {
         acquire()
         let result = 0
         let retry = 2
@@ -265,7 +243,7 @@ namespace WiFi {
             result = waitAtResponse("OK", "ALREADY CONNECTED", "ERROR", 2000)
             if (result == 3) continue
 
-            let data = "GET /trigger/" + event + "/with/key/" + iftttKey
+            let data = "GET /trigger/" + event + "/with/key/" + key
             data = data + "?value1=" + value1
             data = data + "&value2=" + value2
             data = data + "&value3=" + value3
@@ -539,8 +517,6 @@ namespace WiFi {
         // Debug logs get copied and shared: never print passwords or keys.
         msg = hide(msg, wifiPasswd)
         msg = hide(msg, aioKey)
-        msg = hide(msg, thingSpeakKey)
-        msg = hide(msg, iftttKey)
         debugHandler(msg)
     }
 
